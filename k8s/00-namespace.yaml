@@ -1,0 +1,5 @@
+# Separate namespace so the Java app doesn't clash with the Rust demo-app (namespace "demo").
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: demo-java

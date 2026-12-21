@@ -1,0 +1,19 @@
+# Service = one stable address in front of the pods. It only routes to pods whose
+# readinessProbe is passing, and load-balances between them.
+# ClusterIP (inside the cluster only): kind already uses NodePort 30080 for the Rust app,
+# so reach this one with `kubectl port-forward` (see README).
+apiVersion: v1
+kind: Service
+metadata:
+  name: demo-app-java
+  namespace: demo-java
+  labels:
+    app: demo-app-java
+spec:
+  type: ClusterIP
+  selector:
+    app: demo-app-java
+  ports:
+    - name: http
+      port: 80          # inside the cluster: http://demo-app-java.demo-java
+      targetPort: http  # the container's port 3000

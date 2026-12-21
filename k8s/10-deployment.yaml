@@ -1,0 +1,109 @@
+# Deployment = "keep N copies of this container running, and replace them safely on updates".
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: demo-app-java
+  namespace: demo-java
+  labels:
+    app: demo-app-java
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: demo-app-java
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1        # start at most 1 extra new pod during an update
+      maxUnavailable: 0  # never drop below the ready count -> zero downtime
+  template:
+    metadata:
+      labels:
+        app: demo-app-java
+    spec:
+      # preStop (3s) + Spring's graceful shutdown (up to 10s) must fit inside this.
+      terminationGracePeriodSeconds: 20
+      containers:
+        - name: demo-app-java
+          image: localhost:5001/demo-app-java:v1
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 3000
+          env:
+            - name: STARTUP_DELAY_SECS
+              value: "5"
+
+          # ---------------------------------------------------------------------------------
+          # 1. STARTUP probe: "has the app finished starting?"
+          #    The JVM + Spring Boot take a few seconds to start (much slower than the Rust
+          #    binary). Until this passes, Kubernetes does NOT run the liveness probe, so a
+          #    slow start is never mistaken for a hung app.
+          #    Allows up to 30 x 2s = 60s to start; after that the container is restarted.
+          # ---------------------------------------------------------------------------------
+          startupProbe:
+            httpGet:
+              path: /health/live
+              port: http
+            periodSeconds: 2
+            failureThreshold: 30
+
+          # ---------------------------------------------------------------------------------
+          # 2. READINESS probe: "can this pod take traffic right now?"
+          #    /health/ready returns 503 during the 5s warm-up and while shutting down.
+          #    Fails -> pod is removed from the Service (no traffic). NOT restarted.
+          # ---------------------------------------------------------------------------------
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: http
+            periodSeconds: 2
+            failureThreshold: 1
+            timeoutSeconds: 2
+
+          # ---------------------------------------------------------------------------------
+          # 3. LIVENESS probe: "is this pod stuck?"
+          #    Starts only after the startup probe has passed.
+          #    3 failures in a row (~30s) -> Kubernetes restarts the container.
+          #    timeoutSeconds 3: tolerates short JVM pauses (e.g. garbage collection).
+          # ---------------------------------------------------------------------------------
+          livenessProbe:
+            httpGet:
+              path: /health/live
+              port: http
+            periodSeconds: 10
+            failureThreshold: 3
+            timeoutSeconds: 3
+
+          # On shutdown, wait 3s before SIGTERM so the Service stops routing here first.
+          lifecycle:
+            preStop:
+              exec:
+                command: ["sleep", "3"]
+
+          # The JVM needs far more memory than the Rust binary.
+          # The Dockerfile's -XX:MaxRAMPercentage=75 sizes the heap from this limit.
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 512Mi
+
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001          # same uid as the Dockerfile's USER
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+
+          # Tomcat (inside Spring Boot) writes temp files to /tmp; the root filesystem is
+          # read-only, so give it a small writable scratch folder.
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi
