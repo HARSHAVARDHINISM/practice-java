@@ -19,7 +19,7 @@ phases:
       # Use the first 7 characters of the Git commit ID as the image tag
       - IMAGE_TAG=$(echo $CODEBUILD_RESOLVED_SOURCE_VERSION | cut -c1-7)
       # Log in to ECR
-      - aws ecr get-login-password --region $AWS_DEFAULT_REGION | docker login --username AWS --password-stdin $ECR_REGISTRY
+      - aws ecr get-login-password --region us-east-2 | docker login --username AWS --password-stdin 257105251238.dkr.ecr.us-east-2.amazonaws.com
 
   build:
     commands:
