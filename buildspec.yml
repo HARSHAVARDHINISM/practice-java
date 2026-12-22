@@ -12,7 +12,7 @@ phases:
   install:
     runtime-versions:
       # Must match the Java version in your pom.xml
-      java: corretto17
+      java: corretto21
 
   pre_build:
     commands:
