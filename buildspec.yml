@@ -7,6 +7,7 @@ env:
   variables:
     # Must match your ECR repository name
     IMAGE_NAME: myjavaapp_12
+    ECR_REGISTRY: 257105251238.dkr.ecr.us-east-2.amazonaws.com
 
 phases:
   install:
