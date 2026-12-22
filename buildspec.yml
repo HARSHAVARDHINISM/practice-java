@@ -26,7 +26,7 @@ phases:
       # Make the JAR file (tests are skipped for now)
       - mvn clean package -DskipTests
       # Create the Docker image
-      - docker build -t $ECR_REGISTRY/$IMAGE_NAME:latest .
+      - docker build -t $ECR_REGISTRY/$IMAGE_NAME:$IMAGE_TAG .
       # Push the image to ECR
-      - docker push $ECR_REGISTRY/$IMAGE_NAME:latest
-      - echo "Pushed $ECR_REGISTRY/$IMAGE_NAME with tag latest"
+      - docker push $ECR_REGISTRY/$IMAGE_NAME:$IMAGE_TAG
+      - echo "Pushed $ECR_REGISTRY/$IMAGE_NAME with tag $IMAGE_TAG"
